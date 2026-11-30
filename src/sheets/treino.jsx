@@ -172,27 +172,46 @@ function DemoMini({ nome, demo }) {
   return <span className="ed-demo">{src ? <img src={src} alt="" loading="lazy" /> : <Icon n="dumbbell" />}</span>;
 }
 
+/* sugestões de exercício enquanto digita (no lugar da lista do sistema, que no Android abre por cima de tudo) */
+const semAcento = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function sugestoesPara(nome) {
+  const q = semAcento(nome).trim();
+  if (q.length < 2) return [];
+  const pal = q.split(/\s+/);
+  return SUGESTOES.filter((n) => { const t = semAcento(n); return t !== q && pal.every((p) => t.includes(p)); }).slice(0, 5);
+}
+
 function ExEditor({ e, onChange, onDelete, nameRef }) {
+  const [foco, setFoco] = useState(false);
   const f = (k, limpa) => ({ value: e[k], onChange: (ev) => onChange({ ...e, [k]: limpa ? limpa(ev.target.value) : ev.target.value }) });
   /* repetições: carga aceita faixa (8-12) ou série a série (15-12-10); tempo em segundos e cardio em minutos, só números */
   const limpaReps = e.tipo === 'carga' ? soFaixa : (v) => soInteiro(v, 3);
   const rotuloReps = e.tipo === 'tempo' ? 'Tempo (s)' : e.tipo === 'cardio' ? 'Duração (min)' : 'Repetições';
+  const sug = foco ? sugestoesPara(e.name) : [];
+  const mudaTipo = (t) => onChange({ ...e, tipo: t, reps: t === 'carga' ? soFaixa(e.reps) : (String(e.reps).match(/\d+/)?.[0] || '').slice(0, 3) });
   return (
     <div className="ed-ex">
       <div className="top"><DemoMini nome={e.name} demo={e.name.trim() === e.nome0 ? e.demo : ''} />
-        <input ref={nameRef} {...f('name')} list="ex-nomes" placeholder="Nome do exercício" />
-        <button type="button" className="btn sm soft" style={{ background: 'var(--surface)' }} onClick={onDelete} aria-label="Remover">✕</button></div>
+        <input ref={nameRef} {...f('name')} placeholder="Nome do exercício" autoComplete="off" enterKeyHint="next"
+          onFocus={() => setFoco(true)} onBlur={() => setTimeout(() => setFoco(false), 120)} />
+        <button type="button" className="ed-del" onClick={onDelete} aria-label={`Remover ${e.name || 'exercício'}`}><Icon n="x" /></button></div>
+      {sug.length ? (
+        <div className="ed-sug" role="listbox" aria-label="Sugestões">
+          {sug.map((n) => (
+            <button key={n} type="button" role="option" aria-selected="false" onMouseDown={(ev) => ev.preventDefault()}
+              onClick={() => { onChange({ ...e, name: n }); setFoco(false); }}>
+              <DemoMini nome={n} demo="" /><span>{n}</span></button>
+          ))}
+        </div>
+      ) : null}
       <div className="three">
         <div><small>Séries</small><input inputMode="numeric" {...f('sets', (v) => soInteiro(v, 2))} /></div>
         <div><small>{rotuloReps}</small><input inputMode={e.tipo === 'carga' ? 'text' : 'numeric'} {...f('reps', limpaReps)}
           placeholder={e.tipo === 'carga' ? '8-12' : e.tipo === 'tempo' ? '30' : '15'} /></div>
         <div><small>Descanso (s)</small><input inputMode="numeric" {...f('rest', (v) => soInteiro(v, 3))} /></div>
       </div>
-      <div className="three" style={{ gridTemplateColumns: '1fr 2fr' }}>
-        <div><small>Tipo</small><select value={e.tipo} onChange={(ev) => onChange({ ...e, tipo: ev.target.value, reps: ev.target.value === 'carga' ? soFaixa(e.reps) : (String(e.reps).match(/\d+/)?.[0] || '').slice(0, 3) })}>
-          {TIPOS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-        <div><small>Observação</small><input {...f('notes')} placeholder="ex.: banco no 4" /></div>
-      </div>
+      <div className="ed-linha"><small>Tipo</small><Seg options={TIPOS} value={e.tipo} onChange={mudaTipo} /></div>
+      <div className="ed-linha"><small>Observação</small><input {...f('notes')} placeholder="ex.: banco no 4" /></div>
     </div>
   );
 }
@@ -233,7 +252,6 @@ function EditorSheet({ w, isNew }) {
     <>
       <h2>{isNew ? 'Novo treino' : 'Editar treino'}</h2>
       <div className="field"><label>Nome</label><input ref={nameInput} value={name} onChange={(e) => setName(e.target.value)} required={isNew} /></div>
-      <datalist id="ex-nomes">{SUGESTOES.map((n) => <option key={n} value={n} />)}</datalist>
       <div id="ed-list">
         {list.map((e) => (
           <ExEditor key={e.id} e={e} nameRef={e.id === focusId ? newRef : undefined}
