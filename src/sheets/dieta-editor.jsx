@@ -76,6 +76,10 @@ function DietEditor() {
 }
 /* refeição sem nenhum alimento não fica no plano: some ao voltar para a lista ou ao fechar a janela */
 function podarVazias() {
+  state.diet.groups.forEach((g) => g.options.forEach((o) => {
+    o.foods = o.foods.filter((f) => (f.name || '').trim());
+    o.foods.forEach((f) => { if (f.subs) f.subs = f.subs.filter((x) => (x.name || '').trim()); });
+  }));
   const antes = state.diet.groups.length;
   /* só as criadas agora pelo "+" (marcadas como nova); refeição do plano com só observação continua */
   state.diet.groups = state.diet.groups.filter((g) => !g.nova || g.options.some((o) => o.foods.length || (o.notes || '').trim()));
@@ -86,140 +90,134 @@ export function openDietEditor() { podarVazias(); openSheet(() => <DietEditor />
 function grpAdd(name, time) {
   const g = { id: uid(), name: name || 'Nova refeição', time, options: [newOption()], nova: true };
   state.diet.groups.push(g); sortGroups(); save();
-  openGrpEditor(g.id);
+  openMealEditor(g.id, 0);
 }
 
-/* ----- uma refeição: nome, horário e as opções ----- */
-function GrpEditor({ gid }) {
+/* ----- uma refeição numa tela só -----
+   Nome e horário em cima; os alimentos numa lista (nome + quantidade direto na linha);
+   ⇄ em cada alimento abre as substituições; + embaixo para mais um alimento.
+   Tudo salva enquanto digita. Linhas deixadas em branco somem ao sair. */
+const chave = (x) => (x._k ||= uid());
+function MealEditor({ gid, oi = 0 }) {
   const g = findGroup(gid);
-  const [nome, setNome] = useState(g?.name || '');
-  const [hora, setHora] = useState(g?.time || '');
+  const [, setV] = useState(0); const atualiza = () => setV((v) => v + 1);
   if (!g) return null;
-  const saveGrp = () => {
-    g.name = nome.trim() || g.name;
-    g.time = hora;
-    sortGroups(); save(); openGrpEditor(gid);
+  const opc = Math.min(oi, g.options.length - 1);
+  const o = g.options[opc];
+  const muda = (fn) => { fn(); save(); };
+  const addFood = () => {
+    o.foods.push({ name: '', qty: '', subs: [], _k: uid() }); save(); atualiza();
+    setTimeout(() => { const l = document.querySelectorAll('.me-food .me-nome'); l[l.length - 1]?.focus(); }, 60);
   };
-  const del = () => {
-    if (!confirm(`Excluir "${g.name}" e todas as suas opções?`)) return;
+  const delFood = (fi) => { o.foods.splice(fi, 1); save(); atualiza(); };
+  const addOpt = () => { g.options.push(newOption()); save(); openMealEditor(gid, g.options.length - 1); };
+  const delOpt = () => {
+    if (g.options.length < 2 || !confirm(`Excluir a Opção ${opc + 1}?`)) return;
+    g.options.splice(opc, 1);
+    Object.values(state.dietLog).forEach((l) => { if (l.checked?.[gid] != null) delete l.checked[gid]; });
+    save(); openMealEditor(gid, 0);
+  };
+  const delGrp = () => {
+    if (!confirm(`Excluir "${g.name}"?`)) return;
     state.diet.groups = state.diet.groups.filter((x) => x.id !== gid);
     save(); openDietEditor();
   };
-  const addOpt = () => { g.options.push(newOption()); save(); openOptEditor(gid, g.options.length - 1); };
   return (
     <>
       <div className="sheet-nav">
-        <button type="button" className="icon-btn" onClick={openDietEditor} aria-label="Voltar"><Icon n="left" /></button>
-        <div><div className="kicker">Refeição</div><h2 style={{ margin: 0 }}>{g.name}</h2></div>
+        <button type="button" className="icon-btn" onClick={openDietEditor} aria-label="Voltar para as refeições"><Icon n="left" /></button>
+        <div><div className="kicker">Refeição do plano</div><h2 style={{ margin: 0 }}>{g.name || 'Nova refeição'}</h2></div>
       </div>
-      <div className="two" style={{ marginTop: 14 }}>
-        <div className="field"><label>Nome</label><input name="nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="ex.: Almoço" /></div>
-        <div className="field"><label>Horário</label><input name="hora" type="time" value={hora} onChange={(e) => setHora(e.target.value)} /></div>
+      <div className="me-topo">
+        <div className="field"><label htmlFor="me-nome">Nome</label>
+          <input id="me-nome" defaultValue={g.nova && g.name === 'Nova refeição' ? '' : g.name} placeholder="ex.: Almoço"
+            onChange={(e) => muda(() => { g.name = e.target.value.trim() || 'Nova refeição'; })} onBlur={() => { sortGroups(); save(); atualiza(); }} /></div>
+        <div className="field"><label htmlFor="me-hora">Horário</label>
+          <input id="me-hora" type="time" defaultValue={g.time} onChange={(e) => muda(() => { g.time = e.target.value; sortGroups(); })} /></div>
       </div>
-      <button type="button" className="btn soft block" onClick={saveGrp}>Salvar nome e horário</button>
-      <div className="sub-head">Opções desta refeição</div>
-      <div className="group">{g.options.map((o, oi) => (
-        <button key={o.id || oi} type="button" className="row plain" onClick={() => openOptEditor(g.id, oi)}>
-          <span className="body"><div className="t">Opção {oi + 1}</div>
-            <div className="s">{o.foods.length ? o.foods.map((f) => f.name).join(', ').slice(0, 60) : 'Sem alimentos'}</div></span>
-          <span className="end"><Icon n="right" /></span></button>
-      ))}</div>
-      <button type="button" className="btn soft block" style={{ marginTop: 12 }} onClick={addOpt}>+ Adicionar opção</button>
-      <button type="button" className="btn danger block" style={{ marginTop: 12 }} onClick={del}>Excluir refeição</button>
-    </>
-  );
-}
-export function openGrpEditor(gid) {
-  if (!findGroup(gid)) return openDietEditor();
-  openSheet(() => <GrpEditor gid={gid} />, 2);
-}
 
-/* ----- uma opção: os alimentos e a observação da nutricionista ----- */
-function OptEditor({ gid, oi }) {
-  const g = findGroup(gid), o = g?.options[oi];
-  const [notes, setNotes] = useState(o?.notes || '');
-  if (!o) return null;
-  const saveNotes = () => { o.notes = notes.trim(); save(); openOptEditor(gid, oi); };
-  const del = () => {
-    if (g.options.length < 2 || !confirm(`Excluir a Opção ${oi + 1}?`)) return;
-    g.options.splice(oi, 1);
-    /* o registro do dia apontava para um índice que mudou: limpa para não marcar a opção errada */
-    Object.values(state.dietLog).forEach((l) => { if (l.checked?.[gid] != null) delete l.checked[gid]; });
-    save(); openGrpEditor(gid);
-  };
-  return (
-    <>
-      <div className="sheet-nav">
-        <button type="button" className="icon-btn" onClick={() => openGrpEditor(gid)} aria-label="Voltar"><Icon n="left" /></button>
-        <div><div className="kicker">{g.name}</div><h2 style={{ margin: 0 }}>Opção {oi + 1}</h2></div>
-      </div>
-      <div className="sub-head">Alimentos</div>
-      {o.foods.length ? (
-        <div className="group">{o.foods.map((f, fi) => (
-          <button key={fi} type="button" className="row plain" onClick={() => openFoodEditor(gid, oi, fi)}>
-            <span className="body"><div className="t">{f.name}</div><div className="s">{f.qty || 'sem quantidade'}{f.subs?.length ? ` · ${f.subs.length} substituição${f.subs.length > 1 ? 'ões' : ''}` : ''}</div></span>
-            <span className="end"><Icon n="right" /></span></button>
+      {g.options.length > 1 ? (
+        <div className="chips me-opcoes">{g.options.map((x, i) => (
+          <button key={x.id || i} type="button" className={`chip ${i === opc ? 'on' : ''}`} onClick={() => openMealEditor(gid, i)}>Opção {i + 1}</button>
         ))}</div>
-      ) : <p className="hint">Nenhum alimento nesta opção.</p>}
-      <button type="button" className="btn soft block" style={{ marginTop: 12 }} onClick={() => openFoodEditor(gid, oi, -1)}>+ Adicionar alimento</button>
-      <div className="field" style={{ marginTop: 18 }}><label>Observação da nutricionista</label>
-        <textarea name="notes" style={{ minHeight: 110 }} value={notes} onChange={(e) => setNotes(e.target.value)}
-          placeholder="ex.: duas variedades de legumes, consumo livre, mínimo 100 g" /></div>
-      <button type="button" className="btn soft block" onClick={saveNotes}>Salvar observação</button>
-      {g.options.length > 1 ? <button type="button" className="btn danger block" style={{ marginTop: 12 }} onClick={del}>Excluir esta opção</button> : null}
+      ) : null}
+
+      <div className="sub-head">Alimentos</div>
+      <div className="group me-lista">
+        {o.foods.map((f, fi) => (
+          <div key={chave(f)} className="me-food">
+            <div className="me-campos">
+              <input className="me-nome" defaultValue={f.name} placeholder={`Alimento ${String(fi + 1).padStart(2, '0')}`} aria-label={`Alimento ${fi + 1}`}
+                onChange={(e) => muda(() => { f.name = e.target.value; })} />
+              <input className="me-qtd" defaultValue={f.qty} placeholder="Quantidade (ex.: 150 g)" aria-label={`Quantidade do alimento ${fi + 1}`}
+                onChange={(e) => muda(() => { f.qty = e.target.value; })} />
+            </div>
+            <button type="button" className={`me-subs ${f.subs?.length ? 'tem' : ''}`} onClick={() => openSubsEditor(gid, opc, fi)}
+              aria-label={`Substituições de ${f.name || `alimento ${fi + 1}`}${f.subs?.length ? ` (${f.subs.length})` : ''}`}>
+              <Icon n="swap" />{f.subs?.length ? <b className="num">{f.subs.length}</b> : null}</button>
+            <button type="button" className="me-del" onClick={() => delFood(fi)} aria-label={`Remover ${f.name || `alimento ${fi + 1}`}`}><Icon n="x" /></button>
+          </div>
+        ))}
+        <button type="button" className="me-add" onClick={addFood}><Icon n="plus" /> Adicionar alimento</button>
+      </div>
+
+      <div className="field" style={{ marginTop: 16 }}><label htmlFor="me-obs">Observação (opcional)</label>
+        <textarea id="me-obs" style={{ minHeight: 80 }} defaultValue={o.notes} key={`obs-${opc}`}
+          placeholder="ex.: duas variedades de legumes, consumo livre" onChange={(e) => muda(() => { o.notes = e.target.value; })} /></div>
+
+      <button type="button" className="btn gordo block" style={{ marginTop: 8 }} onClick={openDietEditor}>Pronto</button>
+      <div className="me-rodape">
+        <button type="button" className="text-btn" onClick={addOpt}><Icon n="plus" /> Outra opção para esta refeição</button>
+        {g.options.length > 1 ? <button type="button" className="text-btn perigo" onClick={delOpt}>Excluir a Opção {opc + 1}</button> : null}
+        <button type="button" className="text-btn perigo" onClick={delGrp}>Excluir refeição</button>
+      </div>
     </>
   );
 }
-export function openOptEditor(gid, oi) {
-  if (!findGroup(gid)?.options[oi]) return openGrpEditor(gid);
-  openSheet(() => <OptEditor gid={gid} oi={oi} />, 3);
+export function openMealEditor(gid, oi = 0) {
+  if (!findGroup(gid)) return openDietEditor();
+  openSheet(() => <MealEditor gid={gid} oi={oi} />, 2);
 }
+export const openGrpEditor = (gid) => openMealEditor(gid, 0);
 
-/* ----- um alimento: nome, quantidade e as substituições que a nutricionista indicou ----- */
-function FoodEditor({ gid, oi, fi }) {
-  const g = findGroup(gid), o = g?.options[oi];
-  const novo = fi < 0;
-  const f0 = novo ? { name: '', qty: '', subs: [] } : o?.foods[fi];
-  const [nome, setNome] = useState(f0?.name || '');
-  const [qtd, setQtd] = useState(f0?.qty || '');
-  const [subs, setSubs] = useState((f0?.subs || []).map((s) => (s.qty ? `${s.name} - ${s.qty}` : s.name)).join('\n'));
-  if (!o || !f0) return null;
-  const saveFood = () => {
-    const name = nome.trim();
-    if (!name) { alert('Dê um nome ao alimento.'); return; }
-    const list = subs.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
-      .map((l) => { const p = splitFood(l); return { name: p.name, qty: p.qty }; });
-    const food = { name, qty: qtd.trim(), subs: list };
-    if (novo) o.foods.push(food); else o.foods[fi] = food;
-    save(); openOptEditor(gid, oi);
+/* ----- substituições de um alimento (as que a nutricionista indicou) ----- */
+function SubsEditor({ gid, oi, fi }) {
+  const g = findGroup(gid), f = g?.options[oi]?.foods[fi];
+  const [, setV] = useState(0); const atualiza = () => setV((v) => v + 1);
+  if (!f) return null;
+  f.subs = f.subs || [];
+  const add = () => {
+    f.subs.push({ name: '', qty: '', _k: uid() }); save(); atualiza();
+    setTimeout(() => { const l = document.querySelectorAll('.me-food .me-nome'); l[l.length - 1]?.focus(); }, 60);
   };
-  const del = () => {
-    if (!confirm('Excluir este alimento?')) return;
-    o.foods.splice(fi, 1);
-    save(); openOptEditor(gid, oi);
-  };
+  const del = (i) => { f.subs.splice(i, 1); save(); atualiza(); };
+  const voltar = () => { f.subs = f.subs.filter((x) => (x.name || '').trim()); save(); openMealEditor(gid, oi); };
   return (
     <>
       <div className="sheet-nav">
-        <button type="button" className="icon-btn" onClick={() => openOptEditor(gid, oi)} aria-label="Voltar"><Icon n="left" /></button>
-        <div><div className="kicker">{g.name} · Opção {oi + 1}</div><h2 style={{ margin: 0 }}>{novo ? 'Novo alimento' : f0.name}</h2></div>
+        <button type="button" className="icon-btn" onClick={voltar} aria-label="Voltar para a refeição"><Icon n="left" /></button>
+        <div><div className="kicker">Substituições</div><h2 style={{ margin: 0 }}>{f.name || `Alimento ${fi + 1}`}</h2></div>
       </div>
-      <div className="field" style={{ marginTop: 14 }}><label>Alimento</label>
-        <input name="nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="ex.: Peito de frango grelhado" required /></div>
-      <div className="field"><label>Quantidade</label>
-        <input name="qtd" value={qtd} onChange={(e) => setQtd(e.target.value)} placeholder="ex.: 150 g  ou  2 colheres de sopa ou 30 g" /></div>
-      <p className="hint">Se o alimento estiver na nossa tabela, as substituições equivalentes aparecem sozinhas. Abaixo você acrescenta as que a nutricionista indicou.</p>
-      <div className="field" style={{ marginTop: 14 }}><label>Substituições da nutricionista (uma por linha)</label>
-        <textarea name="subs" style={{ minHeight: 90 }} value={subs} onChange={(e) => setSubs(e.target.value)}
-          placeholder={'Salada de frutas - 1 porção\nMamão - 170 g'} /></div>
-      <button type="button" className="btn block" onClick={saveFood}>Salvar alimento</button>
-      {novo ? null : <button type="button" className="btn danger block" style={{ marginTop: 12 }} onClick={del}>Excluir alimento</button>}
+      <p className="lead" style={{ marginTop: 10 }}>O que pode entrar no lugar{f.qty ? ` de ${f.qty}` : ''}, como a nutricionista indicou.</p>
+      <div className="group me-lista">
+        {f.subs.map((x, i) => (
+          <div key={chave(x)} className="me-food">
+            <div className="me-campos">
+              <input className="me-nome" defaultValue={x.name} placeholder={`Substituição ${String(i + 1).padStart(2, '0')}`} aria-label={`Substituição ${i + 1}`}
+                onChange={(e) => { x.name = e.target.value; save(); }} />
+              <input className="me-qtd" defaultValue={x.qty} placeholder="Quantidade (ex.: 100 g)" aria-label={`Quantidade da substituição ${i + 1}`}
+                onChange={(e) => { x.qty = e.target.value; save(); }} />
+            </div>
+            <button type="button" className="me-del" onClick={() => del(i)} aria-label={`Remover ${x.name || `substituição ${i + 1}`}`}><Icon n="x" /></button>
+          </div>
+        ))}
+        <button type="button" className="me-add" onClick={add}><Icon n="plus" /> Adicionar substituição</button>
+      </div>
+      <button type="button" className="btn gordo block" style={{ marginTop: 16 }} onClick={voltar}>Pronto</button>
     </>
   );
 }
-export function openFoodEditor(gid, oi, fi) {
-  const o = findGroup(gid)?.options[oi];
-  if (!o) return openGrpEditor(gid);
-  if (fi >= 0 && !o.foods[fi]) return openOptEditor(gid, oi);
-  openSheet(() => <FoodEditor gid={gid} oi={oi} fi={fi} />, 4);
+export function openSubsEditor(gid, oi, fi) {
+  if (!findGroup(gid)?.options[oi]?.foods[fi]) return openMealEditor(gid, oi);
+  openSheet(() => <SubsEditor gid={gid} oi={oi} fi={fi} />, 3);
 }

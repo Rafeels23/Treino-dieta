@@ -1339,3 +1339,29 @@ html, body { overflow-x: clip; }
 .hero-workout .btn.gordo { background: var(--solido) !important; color: #fff !important; }
 /* refeição/hábito "agora": fundo neutro (a etiqueta "Agora" já marca) */
 .meal-list .meal-card.now, .meal-list.rot .meal-card.now { background: var(--surface-2) !important; }
+
+/* Editor de refeição numa tela só */
+.me-topo { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 10px; margin-top: 14px; }
+.me-topo .field { margin: 0; }
+.me-opcoes { margin-top: 14px; }
+.me-lista { padding: 0; overflow: hidden; }
+.me-food { display: flex; align-items: center; gap: 6px; padding: 10px 8px 10px 16px; }
+.me-food + .me-food { border-top: 1px solid var(--hair); }
+.me-campos { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.me-campos input { all: unset; display: block; width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); padding: 3px 0; }
+.me-campos .me-nome { font-weight: 600; font-size: 16px; }
+.me-campos .me-qtd { font-size: 14px; color: var(--ink-2); }
+.me-campos input::placeholder { color: var(--ink-3); font-weight: 400; }
+.me-campos input:focus { box-shadow: 0 1px 0 var(--accent); }
+.me-subs, .me-del { flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: none; color: var(--ink-3); display: grid; place-items: center; cursor: pointer; position: relative; }
+.me-subs .i { width: 18px; height: 18px; }
+.me-del .i { width: 16px; height: 16px; }
+.me-subs.tem { color: var(--ink); background: var(--surface-2); }
+.me-subs b { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--solido-dieta); color: #fff; font-size: 10px; line-height: 16px; font-weight: 700; }
+.me-subs:active, .me-del:active { background: var(--surface-2); }
+.me-add { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--hair); color: var(--accent); font-weight: 600; cursor: pointer; }
+.me-lista > .me-add:first-child { border-top: 0; }
+.me-add .i { width: 18px; height: 18px; }
+.me-add:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.me-rodape { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 12px; }
+.text-btn.perigo { color: var(--danger); }
