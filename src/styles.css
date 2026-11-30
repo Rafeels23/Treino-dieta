@@ -1387,3 +1387,30 @@ html, body { overflow-x: clip; }
 .ed-linha .seg button.on { background: var(--surface-2); }
 .ed-linha .seg button { background: transparent; color: var(--ink-2); font-weight: 600; }
 .ed-linha .seg button.on { background: var(--solido) !important; color: #fff !important; }
+
+/* Editor de treino: o nome do exercício abre o seletor */
+.ed-escolher { all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 2px; border-radius: 14px; }
+.ed-escolher:focus-visible { outline: 2px solid var(--accent); }
+.ed-escolher > .i { width: 18px; height: 18px; color: var(--ink-3); flex: none; }
+.ed-nome { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-nome.vazio { color: var(--accent); }
+/* seletor */
+.esc-busca { display: flex; align-items: center; gap: 10px; margin-top: 14px; background: var(--surface-2); border-radius: 14px; padding: 0 14px; }
+.esc-busca .i { width: 20px; height: 20px; color: var(--ink-3); flex: none; }
+.esc-busca input { all: unset; flex: 1; min-width: 0; height: 50px; font: inherit; font-size: 16px; color: var(--ink); }
+.esc-busca input::placeholder { color: var(--ink-3); }
+.esc-grupos { display: flex; gap: 8px; overflow-x: auto; margin: 12px -20px 0; padding: 0 20px 4px; scrollbar-width: none; }
+.esc-grupos::-webkit-scrollbar { display: none; }
+.esc-grupos .chip { flex: none; }
+.esc-grupos .chip.on { background: var(--solido) !important; color: #fff !important; box-shadow: none !important; }
+.esc-lista { margin-top: 12px; padding: 0; overflow: hidden; }
+.esc-item { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; }
+.esc-item + .esc-item { border-top: 1px solid var(--hair); }
+.esc-item:active { background: var(--surface-2); }
+.esc-item .body { flex: 1; min-width: 0; }
+.esc-item .t { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.esc-item .s { font-size: 13px; color: var(--ink-2); }
+.esc-item > .i { width: 20px; height: 20px; color: var(--accent); flex: none; }
+.esc-item.proprio .ed-demo { background: var(--solido); color: #fff; }
+.esc-item .ed-demo { width: 44px; height: 44px; border-radius: 11px; background: var(--surface-2); }
+.esc-grupos .chip { border: 0; border-radius: 99px; background: var(--surface-2); color: var(--ink); padding: 9px 16px; font-size: 15px; font-weight: 600; line-height: 1.2; box-shadow: none; }

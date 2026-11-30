@@ -172,38 +172,72 @@ function DemoMini({ nome, demo }) {
   return <span className="ed-demo">{src ? <img src={src} alt="" loading="lazy" /> : <Icon n="dumbbell" />}</span>;
 }
 
-/* sugestões de exercício enquanto digita (no lugar da lista do sistema, que no Android abre por cima de tudo) */
+/* seletor de exercício: busca, grupos musculares e fotos; dá para usar um nome que não está na lista */
 const semAcento = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-function sugestoesPara(nome) {
-  const q = semAcento(nome).trim();
-  if (q.length < 2) return [];
-  const pal = q.split(/\s+/);
-  return SUGESTOES.filter((n) => { const t = semAcento(n); return t !== q && pal.every((p) => t.includes(p)); }).slice(0, 5);
+const GRUPOS = [
+  ['peito', 'Peito', /supino|crucifixo|crossover|voador(?! inverso)|flexao|peck/],
+  ['costas', 'Costas', /remada|puxada|barra fixa|serrote|pulldown|voador inverso|superman/],
+  ['ombro', 'Ombro', /desenvolvimento|elevacao (lateral|frontal)/],
+  ['bracos', 'Braços', /rosca|triceps|testa|mergulho/],
+  ['pernas', 'Pernas', /agachamento|leg press|cadeira|mesa flexora|stiff|passada|afundo|pelvica|panturrilha|gluteo/],
+  ['abdomen', 'Abdômen', /abdominal|prancha|mountain/],
+  ['cardio', 'Cardio', /esteira|bike|eliptico|corrida|pular corda/],
+];
+const grupoDe = (n) => (GRUPOS.find(([, , re]) => re.test(semAcento(n))) || ['outros'])[0];
+
+function EscolherExercicio({ atual, onEscolher, onVoltar }) {
+  const [q, setQ] = useState('');
+  const [grupo, setGrupo] = useState('');
+  const busca = useRef(null);
+  useEffect(() => { setTimeout(() => busca.current?.focus(), 250); }, []);
+  const termo = semAcento(q).trim();
+  const lista = SUGESTOES.filter((n) => (!grupo || grupoDe(n) === grupo) && (!termo || termo.split(/\s+/).every((p) => semAcento(n).includes(p))));
+  const exato = SUGESTOES.some((n) => semAcento(n) === termo);
+  return (
+    <div className="esc">
+      <div className="sheet-nav">
+        <button type="button" className="icon-btn" onClick={onVoltar} aria-label="Voltar"><Icon n="left" /></button>
+        <div><div className="kicker">Treino</div><h2 style={{ margin: 0 }}>Escolher exercício</h2></div>
+      </div>
+      <div className="esc-busca"><Icon n="search" />
+        <input ref={busca} value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Buscar ou digitar o nome" autoComplete="off" enterKeyHint="done"
+          onKeyDown={(ev) => { if (ev.key === 'Enter' && q.trim()) onEscolher(lista[0] && termo && !exato && lista.length === 1 ? lista[0] : (exato ? SUGESTOES.find((n) => semAcento(n) === termo) : q.trim())); }} /></div>
+      <div className="esc-grupos">
+        {[['', 'Todos'], ...GRUPOS.map(([k, l]) => [k, l])].map(([k, l]) => (
+          <button key={k || 'todos'} type="button" className={`chip ${grupo === k ? 'on' : ''}`} onClick={() => setGrupo(k)}>{l}</button>
+        ))}
+      </div>
+      <div className="group esc-lista">
+        {q.trim() && !exato ? (
+          <button type="button" className="esc-item proprio" onClick={() => onEscolher(q.trim())}>
+            <span className="ed-demo"><Icon n="plus" /></span><span className="body"><div className="t">Usar “{q.trim()}”</div><div className="s">Exercício que não está na lista</div></span></button>
+        ) : null}
+        {lista.map((n) => (
+          <button key={n} type="button" className={`esc-item ${n === atual ? 'on' : ''}`} onClick={() => onEscolher(n)}>
+            <DemoMini nome={n} demo="" /><span className="body"><div className="t">{n}</div>
+              <div className="s">{(GRUPOS.find(([k]) => k === grupoDe(n)) || [, 'Outros'])[1]}</div></span>
+            {n === atual ? <Icon n="check" /> : null}</button>
+        ))}
+        {!lista.length && !q.trim() ? <p className="hint" style={{ padding: 16 }}>Nenhum exercício neste grupo.</p> : null}
+      </div>
+    </div>
+  );
 }
 
-function ExEditor({ e, onChange, onDelete, nameRef }) {
-  const [foco, setFoco] = useState(false);
+function ExEditor({ e, onChange, onDelete, onEscolher }) {
   const f = (k, limpa) => ({ value: e[k], onChange: (ev) => onChange({ ...e, [k]: limpa ? limpa(ev.target.value) : ev.target.value }) });
   /* repetições: carga aceita faixa (8-12) ou série a série (15-12-10); tempo em segundos e cardio em minutos, só números */
   const limpaReps = e.tipo === 'carga' ? soFaixa : (v) => soInteiro(v, 3);
   const rotuloReps = e.tipo === 'tempo' ? 'Tempo (s)' : e.tipo === 'cardio' ? 'Duração (min)' : 'Repetições';
-  const sug = foco ? sugestoesPara(e.name) : [];
   const mudaTipo = (t) => onChange({ ...e, tipo: t, reps: t === 'carga' ? soFaixa(e.reps) : (String(e.reps).match(/\d+/)?.[0] || '').slice(0, 3) });
   return (
     <div className="ed-ex">
-      <div className="top"><DemoMini nome={e.name} demo={e.name.trim() === e.nome0 ? e.demo : ''} />
-        <input ref={nameRef} {...f('name')} placeholder="Nome do exercício" autoComplete="off" enterKeyHint="next"
-          onFocus={() => setFoco(true)} onBlur={() => setTimeout(() => setFoco(false), 120)} />
+      <div className="top">
+        <button type="button" className="ed-escolher" onClick={onEscolher} aria-label={e.name ? `Trocar exercício: ${e.name}` : 'Escolher exercício'}>
+          <DemoMini nome={e.name} demo={e.name.trim() === e.nome0 ? e.demo : ''} />
+          <span className={`ed-nome ${e.name ? '' : 'vazio'}`}>{e.name || 'Escolher exercício'}</span>
+          <Icon n="right" /></button>
         <button type="button" className="ed-del" onClick={onDelete} aria-label={`Remover ${e.name || 'exercício'}`}><Icon n="x" /></button></div>
-      {sug.length ? (
-        <div className="ed-sug" role="listbox" aria-label="Sugestões">
-          {sug.map((n) => (
-            <button key={n} type="button" role="option" aria-selected="false" onMouseDown={(ev) => ev.preventDefault()}
-              onClick={() => { onChange({ ...e, name: n }); setFoco(false); }}>
-              <DemoMini nome={n} demo="" /><span>{n}</span></button>
-          ))}
-        </div>
-      ) : null}
       <div className="three">
         <div><small>Séries</small><input inputMode="numeric" {...f('sets', (v) => soInteiro(v, 2))} /></div>
         <div><small>{rotuloReps}</small><input inputMode={e.tipo === 'carga' ? 'text' : 'numeric'} {...f('reps', limpaReps)}
@@ -219,13 +253,15 @@ function ExEditor({ e, onChange, onDelete, nameRef }) {
 function EditorSheet({ w, isNew }) {
   const [name, setName] = useState(w.name);
   const [list, setList] = useState(() => w.exercises.map(toDraft));
-  const [focusId, setFocusId] = useState(null);
-  const nameInput = useRef(null), newRef = useRef(null);
-  useEffect(() => { if (focusId && newRef.current) { newRef.current.focus(); setFocusId(null); } }, [focusId]);
+  const [escolhendo, setEscolhendo] = useState(null);   // id do exercício cujo nome está sendo escolhido
+  const nameInput = useRef(null);
+  const rolagem = useRef(0);
+  const abrirSeletor = (id) => { rolagem.current = document.querySelector('.sheet-body')?.scrollTop || 0; setEscolhendo(id); };
+  const fecharSeletor = () => { setEscolhendo(null); setTimeout(() => { const b = document.querySelector('.sheet-body'); if (b) b.scrollTop = rolagem.current; }, 30); };
 
   const addEx = () => {
     const e = toDraft({ id: uid(), name: '', sets: 3, reps: '12', rest: 90, tipo: 'carga', notes: '' });
-    setList((l) => [...l, e]); setFocusId(e.id);
+    setList((l) => [...l, e]); abrirSeletor(e.id);
   };
   const ok = () => {
     if (isNew && !name.trim()) { nameInput.current?.reportValidity(); return; }
@@ -248,13 +284,21 @@ function EditorSheet({ w, isNew }) {
     state.plan.source = 'personalizado';
     save(); closeSheet();
   };
+  if (escolhendo) {
+    const ex = list.find((x) => x.id === escolhendo);
+    return (
+      <EscolherExercicio atual={ex?.name}
+        onEscolher={(nome) => { setList((l) => l.map((x) => (x.id === escolhendo ? { ...x, name: nome } : x))); fecharSeletor(); }}
+        onVoltar={() => { setList((l) => l.filter((x) => x.id !== escolhendo || x.name.trim())); fecharSeletor(); }} />
+    );
+  }
   return (
     <>
       <h2>{isNew ? 'Novo treino' : 'Editar treino'}</h2>
       <div className="field"><label>Nome</label><input ref={nameInput} value={name} onChange={(e) => setName(e.target.value)} required={isNew} /></div>
       <div id="ed-list">
         {list.map((e) => (
-          <ExEditor key={e.id} e={e} nameRef={e.id === focusId ? newRef : undefined}
+          <ExEditor key={e.id} e={e} onEscolher={() => abrirSeletor(e.id)}
             onChange={(n) => setList((l) => l.map((x) => (x.id === e.id ? n : x)))}
             onDelete={() => setList((l) => l.filter((x) => x.id !== e.id))} />
         ))}
