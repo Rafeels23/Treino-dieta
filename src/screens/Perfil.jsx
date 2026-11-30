@@ -64,7 +64,7 @@ export default function Perfil() {
 
       <Section title="Assistente IA">
         <div className="group"><button className="row plain" onClick={openAiKey}><span className="body"><div className="t">Cálculo de calorias por foto</div>
-          <div className="s">{state.ai?.key ? 'Usando a chave deste celular' : 'Já incluído na conta do Pilar'}</div></span>
+          <div className="s">{state.ai?.key ? 'Usando a chave deste celular' : 'Já incluído na sua conta'}</div></span>
           <span className="end"><span className="tag ok">Ativo</span><Icon n="right" /></span></button></div>
       </Section>
 
