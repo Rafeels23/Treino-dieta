@@ -76,31 +76,14 @@ function MealSheet({ gid, oi }) {
   if (!g) return null;
   const log = curLog(), c = mealCheck(log, g);
   const o = g.options[oi] || g.options[0];
-  const registered = c && c.opt === oi;
-  const diary = (log.diary || {})[g.id], mood = (log.mood || {})[g.id];
   return (
     <>
       <h2>{g.time ? <><span className="num" style={{ color: 'var(--ink-3)' }}>{g.time}</span> · </> : null}{mealLabel(g, oi)}</h2>
       <p className="lead">{o.foods.length} {o.foods.length === 1 ? 'alimento' : 'alimentos'}{g.options.length > 1 ? ` · uma das ${g.options.length} opções desta refeição` : ''}</p>
-      <div className="meal-menu">
-        <button type="button" className={`mm ${registered ? 'on' : ''}`} onClick={() => mealReg(g.id, oi)}>
-          <Icon n={registered ? 'check' : 'meal'} /><span>{registered ? 'Registrada' : 'Registrar refeição'}</span></button>
-        <button type="button" className={`mm ${diary ? 'on' : ''}`} onClick={() => mealDiary(g.id)}>
-          <Icon n="camera" /><span>Diário alimentar</span></button>
-        <button type="button" className={`mm ${mood ? 'on' : ''}`} onClick={() => openMood(g.id)}>
-          {mood ? <span className="mm-face"><Anim nome={`humor-${mood}`} tamanho={26} /></span> : <Icon n="pulse" />}<span>Humor na refeição</span></button>
-      </div>
       <div className="sub-head">Alimentos</div>
       {o.foods.length
         ? o.foods.map((f, fi) => <FoodRow key={fi} f={f} fi={fi} gid={g.id} oi={oi} />)
         : <p className="hint">Nenhum alimento nesta opção.</p>}
-      {diary ? (
-        <>
-          <div className="sub-head">Diário alimentar</div>
-          <div className="food"><img className="diary-img" src={diary.photo} alt="Foto da refeição" />
-            <button type="button" className="text-btn" onClick={() => mealDiaryDel(g.id)}>Remover foto</button></div>
-        </>
-      ) : null}
       {o.notes ? (
         <div className="notes-open"><div className="sub-head">Observação</div>
           <div>{o.notes.split('\n').map((l, i, a) => <span key={i}>{l}{i < a.length - 1 ? <br /> : null}</span>)}</div></div>

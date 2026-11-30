@@ -25,8 +25,12 @@ export function openSheet(render, level = 0) {
   sheet = { render, level, dir, key: sheet.key + 1 };
   emit();
 }
+/* quem precisa arrumar algo quando a janela fecha (ex.: descartar refeição criada e deixada vazia) */
+const aoFechar = new Set();
+export const quandoFecharJanela = (f) => { aoFechar.add(f); return () => aoFechar.delete(f); };
 export function closeSheet() {
   if (!sheet.render) return;
   sheet = { render: null, level: 0, dir: 0, key: sheet.key + 1 };
+  aoFechar.forEach((f) => { try { f(); } catch { /* segue */ } });
   emit();
 }

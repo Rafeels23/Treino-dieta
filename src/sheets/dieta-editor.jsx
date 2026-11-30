@@ -4,7 +4,7 @@ import { useState } from 'react';
 import {
   state, save, uid, eqNorm, splitFood, parsePlan, MEAL_PRESETS, findGroup, newOption, sortGroups,
 } from '../lib/core.js';
-import { openSheet, closeSheet } from '../lib/ui.js';
+import { openSheet, closeSheet, quandoFecharJanela } from '../lib/ui.js';
 import { Icon, SheetActions } from '../components/ui.jsx';
 
 /* ----- plano em texto ----- */
@@ -74,9 +74,17 @@ function DietEditor() {
     </>
   );
 }
-export function openDietEditor() { openSheet(() => <DietEditor />, 1); }
+/* refeição sem nenhum alimento não fica no plano: some ao voltar para a lista ou ao fechar a janela */
+function podarVazias() {
+  const antes = state.diet.groups.length;
+  /* só as criadas agora pelo "+" (marcadas como nova); refeição do plano com só observação continua */
+  state.diet.groups = state.diet.groups.filter((g) => !g.nova || g.options.some((o) => o.foods.length || (o.notes || '').trim()));
+  if (state.diet.groups.length !== antes) save();
+}
+quandoFecharJanela(podarVazias);
+export function openDietEditor() { podarVazias(); openSheet(() => <DietEditor />, 1); }
 function grpAdd(name, time) {
-  const g = { id: uid(), name: name || 'Nova refeição', time, options: [newOption()] };
+  const g = { id: uid(), name: name || 'Nova refeição', time, options: [newOption()], nova: true };
   state.diet.groups.push(g); sortGroups(); save();
   openGrpEditor(g.id);
 }
