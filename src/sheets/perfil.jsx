@@ -209,7 +209,7 @@ function AiKeySheet() {
     <>
       <h2>Assistente IA</h2>
       <p className="lead">A IA calcula as calorias dos alimentos fora do plano, por foto ou descrição.</p>
-      <div className="food"><div className="s">Já vem ativada pela conta do Pilar (IA do Google), para vocês dois. Não precisa fazer nada.<br /><br />
+      <div className="food"><div className="s">Já vem ativada pela conta do Pilar (IA do Google), para todo mundo que usa o app. Não precisa fazer nada.<br /><br />
         Só se quiser usar outra chave neste celular, cole abaixo. Ela fica salva só aqui e tem prioridade sobre a do Pilar.</div></div>
       <div className="field" style={{ marginTop: 12 }}><label>Chave própria (opcional)</label>
         <input name="key" type="password" autoComplete="off" autoCapitalize="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="Cole a chave do Google" /></div>
